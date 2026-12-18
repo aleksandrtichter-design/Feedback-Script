@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FeedbackScript — Clinical Feedback Companion</title>
+
+  <!-- PWA / Home Screen Meta Tags -->
+  <meta name="theme-color" content="#0f4c5c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FeedbackScript" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Zero-PHI, offline-ready smartphone app for generating Ask-Tell-Ask, ADAPT, and R2C2 clinical feedback scripts." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0f7f8',
+              100: '#d9ecef',
+              200: '#b7dae1',
+              500: '#19647e',
+              600: '#0f4c5c',
+              700: '#0b3946',
+              900: '#07242d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Clean scrollbar & mobile app shell polish */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #e2e8f0;
+    }
+    @media (max-width: 639px) {
+      html, body {
+        background-color: #f8fafc;
+      }
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth card collapse / check transitions */
+    .phase-card {
+      transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    .phase-card.completed {
+      opacity: 0.78;
+    }
+    .script-quote {
+      line-height: 1.55;
+    }
+    /* Subtle modal slide-up */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    /* Desktop phone frame subtle sheen */
+    @media (min-width: 640px) {
+      .phone-frame {
+        box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.25), 0 0 0 10px #1e293b, 0 0 0 12px #334155;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:py-6 sm:px-4">
+
+  <!-- Mobile App Container (Full-bleed on mobile, centered phone frame on desktop) -->
+  <div id="app" class="phone-frame relative w-full sm:max-w-[430px] h-screen sm:h-[850px] sm:max-h-[92vh] bg-slate-50 sm:rounded-[2.25rem] flex flex-col overflow-hidden">
+
+    <!-- Top App Header -->
+    <header class="bg-brand-600 text-white px-4 pt-4 pb-3 shrink-0 shadow-sm z-20">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <!-- Inline SVG Logo Mark -->
+          <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20 shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold leading-tight tracking-tight">FeedbackScript</h1>
+            <p class="text-[11px] text-brand-100 leading-tight">Direct Observation Feedback</p>
+          </div>
+        </div>
+
+        <button
+          id="openRefBtn"
+          type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-xs font-medium text-white border border-white/20 transition"
+          aria-label="Open Framework Quick Reference"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Guide</span>
+        </button>
+      </div>
+
+      <!-- 1. Framework Selector (Segmented Control) -->
+      <div class="mt-3.5 bg-brand-900/40 p-1 rounded-2xl grid grid-cols-3 gap-1" role="tablist" aria-label="Feedback Framework">
+        <button type="button" data-framework="ATA" role="tab" aria-selected="true"
+          class="fw-tab py-2 px-1.5 rounded-xl text-xs font-semibold transition-all text-center bg-white text-brand-700 shadow-sm">
+          Ask-Tell-Ask
+        </button>
+        <button type="button" data-framework="ADAPT" role="tab" aria-selected="false"
+          class="fw-tab py-2 px-1.5 rounded-xl text-xs font-semibold transition-all text-center text-brand-100 hover:text-white">
+          ADAPT
+        </button>
+        <button type="button" data-framework="R2C2" role="tab" aria-selected="false"
+          class="fw-tab py-2 px-1.5 rounded-xl text-xs font-semibold transition-all text-center text-brand-100 hover:text-white">
+          R2C2
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Content -->
+    <main class="flex-1 overflow-y-auto no-scrollbar px-4 pt-3 pb-28 space-y-4">
+
+      <!-- 2. Quick Context Inputs (Collapsible on tap to keep script front & center) -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <button
+          id="toggleContextBtn"
+          type="button"
+          class="w-full px-3.5 py-3 flex items-center justify-between text-left bg-white hover:bg-slate-50 transition"
+          aria-expanded="true"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Encounter Context</span>
+            <span id="contextSummaryPill" class="hidden text-[11px] font-medium text-slate-500 truncate ml-1"></span>
+          </div>
+          <svg id="contextChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="contextBody" class="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-slate-100">
+          <!-- Learner Level & Observation Type (Grid) -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="learnerLevel" class="block text-[11px] font-semibold text-slate-500 mb-1">Learner Level</label>
+              <select id="learnerLevel" class="w-full text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                <option value="Medical Student">Medical Student</option>
+                <option value="Junior Resident" selected>Junior Resident</option>
+                <option value="Senior Resident">Senior Resident</option>
+                <option value="Fellow">Fellow</option>
+              </select>
+            </div>
+            <div>
+              <label for="obsType" class="block text-[11px] font-semibold text-slate-500 mb-1">Observation Type</label>
+              <select id="obsType" class="w-full text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                <option value="History & Physical">History &amp; Physical</option>
+                <option value="Oral Presentation" selected>Oral Presentation</option>
+                <option value="Procedure">Procedure</option>
+                <option value="Clinical Reasoning">Clinical Reasoning</option>
+                <option value="Team Communication">Team Communication</option>
+                <option value="Resuscitation/Code">Resuscitation/Code</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Feedback Tone / Focus (Pill Buttons) -->
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500 mb-1.5">Feedback Tone / Focus</span>
+            <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Feedback Tone">
+              <button type="button" data-tone="reinforcing"
+                class="tone-btn py-2 px-2 rounded-xl text-[11px] font-semibold border transition text-center bg-slate-50 border-slate-200 text-slate-600">
+                Went Well
+              </button>
+              <button type="button" data-tone="balanced"
+                class="tone-btn py-2 px-2 rounded-xl text-[11px] font-semibold border transition text-center bg-brand-50 border-brand-500 text-brand-700 shadow-sm">
+                Balanced
+              </button>
+              <button type="button" data-tone="corrective"
+                class="tone-btn py-2 px-2 rounded-xl text-[11px] font-semibold border transition text-center bg-slate-50 border-slate-200 text-slate-600">
+                Growth Focus
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional Quick Text Inputs -->
+          <div class="space-y-2 pt-0.5">
+            <div>
+              <label for="observedBehavior" class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-1">
+                <span>Specific observed behavior</span>
+                <span class="font-normal text-slate-400">Optional</span>
+              </label>
+              <input
+                id="observedBehavior"
+                type="text"
+                placeholder="e.g., paused to summarize the plan clearly"
+                class="w-full text-xs text-slate-800 placeholder:text-slate-400 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500"
+                autocomplete="off"
+              />
+            </div>
+
+            <div id="growthFieldWrapper">
+              <label for="growthArea" class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-1">
+                <span>One growth area</span>
+                <span class="font-normal text-slate-400">Optional</span>
+              </label>
+              <input
+                id="growthArea"
+                type="text"
+                placeholder="e.g., prioritizing the differential up front"
+                class="w-full text-xs text-slate-800 placeholder:text-slate-400 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Generated Step-by-Step Script Header & Progress -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <h2 id="scriptTitle" class="text-sm font-bold text-slate-800">Ask-Tell-Ask Script</h2>
+            <p id="scriptSubtitle" class="text-[11px] text-slate-500">Tap checkboxes as you move through each step</p>
+          </div>
+          <span id="progressBadge" class="px-2.5 py-1 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold tabular-nums">
+            0 / 3
+          </span>
+        </div>
+
+        <!-- Thin Progress Bar -->
+        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+
+        <!-- Dynamic Phase Cards Container -->
+        <div id="scriptContainer" class="space-y-3 pt-1"></div>
+      </section>
+
+      <!-- Subtle Zero-PHI Privacy Badge -->
+      <footer class="pt-2 pb-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 text-center">
+        <svg class="w-3.5 h-3.5 text-teal-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>No patient data is stored or transmitted. Runs locally.</span>
+      </footer>
+    </main>
+
+    <!-- 4. Sticky Bottom Utility Action Bar -->
+    <div class="shrink-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3 flex items-center gap-2.5 z-20">
+      <button
+        id="resetBtn"
+        type="button"
+        class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>Reset</span>
+      </button>
+
+      <button
+        id="copyBtn"
+        type="button"
+        class="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold shadow-sm transition flex items-center justify-center gap-2"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+        </svg>
+        <span>Copy Full Script</span>
+      </button>
+    </div>
+
+    <!-- Toast Notification -->
+    <div
+      id="toast"
+      class="pointer-events-none fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 transition-opacity duration-200 z-50 whitespace-nowrap"
+      role="status"
+      aria-live="polite"
+    >
+      <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastText">Script copied to clipboard</span>
+    </div>
+
+    <!-- Quick Reference Modal / Drawer -->
+    <div id="refModal" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] z-40 flex items-end animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
+      <div class="w-full bg-white rounded-t-3xl p-5 max-h-[82%] overflow-y-auto no-scrollbar animate-slide-up shadow-2xl">
+        <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4"></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="refModalTitle" class="text-base font-bold text-slate-900">Which Framework Should I Use?</h3>
+          <button id="closeRefBtn" type="button" class="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600" aria-label="Close guide">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <!-- ATA -->
+          <div class="p-3.5 rounded-2xl bg-teal-50/70 border border-teal-100">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-teal-900 text-sm">Ask-Tell-Ask (ATA)</span>
+              <span class="px-2 py-0.5 rounded-full bg-teal-200/70 text-teal-900 font-semibold text-[10px]">1–2 min · On-Shift</span>
+            </div>
+            <p class="text-slate-700 leading-relaxed">
+              Best for <strong>rapid, in-the-moment feedback</strong> between patients, right after an oral presentation, or during a busy shift. Keeps the learner engaged without derailing workflow.
+            </p>
+          </div>
+
+          <!-- ADAPT -->
+          <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-sky-900 text-sm">ADAPT</span>
+              <span class="px-2 py-0.5 rounded-full bg-sky-200/70 text-sky-900 font-semibold text-[10px]">3–5 min · Post-Encounter</span>
+            </div>
+            <p class="text-slate-700 leading-relaxed">
+              <strong>Ask · Discuss · Ask · Plan Together.</strong> Best for a <strong>structured debrief</strong> after an observed encounter, procedure, or resuscitation where you want a concrete action plan.
+            </p>
+          </div>
+
+          <!-- R2C2 -->
+          <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-indigo-900 text-sm">R2C2</span>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-200/70 text-indigo-900 font-semibold text-[10px]">5–15 min · Complex / Coaching</span>
+            </div>
+            <p class="text-slate-700 leading-relaxed">
+              <strong>Relationship · Reactions · Content · Coaching.</strong> Best for <strong>summative reviews, remediation, or emotionally charged events</strong> (e.g., tough codes, unexpected outcomes) where reactions must be unpacked before coaching sticks.
+            </p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600">
+            <strong>Tip for Phones:</strong> Tap your browser’s <em>Share → Add to Home Screen</em> to install FeedbackScript like a native app. It works offline with zero sign-in.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Application State (Strictly client-side, zero PHI stored)
+    // =========================================================================
+    const state = {
+      framework: 'ATA',
+      learnerLevel: 'Junior Resident',
+      obsType: 'Oral Presentation',
+      tone: 'balanced', // 'reinforcing' | 'balanced' | 'corrective'
+      observedBehavior: '',
+      growthArea: '',
+      checkedSteps: {}, // e.g., { "ATA-0": true }
+      contextOpen: true,
+    };
+
+    // Contextual defaults tailored to each observation type
+    const OBS_DEFAULTS = {
+      'History & Physical': {
+        noun: 'that history and physical',
+        strength: 'building rapport and asking open-ended questions before narrowing in',
+        growth: 'linking the pertinent positives and negatives directly to your leading diagnoses',
+        nextOpportunity: 'on the next new admission',
+      },
+      'Oral Presentation': {
+        noun: 'that oral presentation',
+        strength: 'keeping the clinical story concise and well-organized',
+        growth: 'leading with a sharper one-liner and prioritizing your differential up front',
+        nextOpportunity: 'on your next presentation during rounds',
+      },
+      'Procedure': {
+        noun: 'that procedure',
+        strength: 'maintaining sterile technique and walking the patient through each step calmly',
+        growth: 'optimizing positioning and verbalizing your backup plan before starting',
+        nextOpportunity: 'the next time we do this procedure',
+      },
+      'Clinical Reasoning': {
+        noun: 'how you worked through that case',
+        strength: 'synthesizing the key data points instead of just listing labs',
+        growth: 'naming your must-not-miss diagnoses earlier and explaining what would change your plan',
+        nextOpportunity: 'on the next undifferentiated patient',
+      },
+      'Team Communication': {
+        noun: 'that team interaction',
+        strength: 'using clear, respectful language to keep everyone aligned on the plan',
+        growth: 'using closed-loop communication to confirm who owns each task and by when',
+        nextOpportunity: 'at our next huddle or patient handoff',
+      },
+      'Resuscitation/Code': {
+        noun: 'that resuscitation',
+        strength: 'staying calm under pressure and keeping your voice clear for the room',
+        growth: 'calling brief summary pauses so the whole team stays synced on the next cycle',
+        nextOpportunity: 'during the next rapid response or simulation',
+      },
+    };
+
+    // Subtle tone framing tailored by learner level
+    const LEVEL_META = {
+      'Medical Student': {
+        roleFocus: 'building strong foundational habits',
+        askNuance: 'as you’re developing your routine',
+        planNuance: 'one small habit to practice',
+      },
+      'Junior Resident': {
+        roleFocus: 'owning the patient and sharpening efficiency',
+        askNuance: 'from your perspective running the case',
+        planNuance: 'something specific you can try independently',
+      },
+      'Senior Resident': {
+        roleFocus: 'leading the team and calibrating clinical judgment',
+        askNuance: 'thinking about both the patient and how the team functioned',
+        planNuance: 'how you’ll adjust your leadership approach',
+      },
+      'Fellow': {
+        roleFocus: 'subspecialty precision and autonomous decision-making',
+        askNuance: 'at the level you’re practicing now',
+        planNuance: 'how you’d refine this for independent practice',
+      },
+    };
+
+    // Badge color styles for each phase
+    const BADGE_STYLES = {
+      teal: 'bg-teal-100 text-teal-800 border-teal-200',
+      sky: 'bg-sky-100 text-sky-800 border-sky-200',
+      indigo: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+      amber: 'bg-amber-100 text-amber-800 border-amber-200',
+      emerald: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      rose: 'bg-rose-100 text-rose-800 border-rose-200',
+    };
+
+    // =========================================================================
+    // Script Generator Engine
+    // =========================================================================
+    function cleanText(str, fallback) {
+      const trimmed = (str || '').trim();
+      return trimmed ? trimmed.replace(/\.+$/, '') : fallback;
+    }
+
+    function generateScript() {
+      const obs = OBS_DEFAULTS[state.obsType];
+      const lvl = LEVEL_META[state.learnerLevel];
+
+      const strength = cleanText(state.observedBehavior, obs.strength);
+      const growth = cleanText(state.growthArea, obs.growth);
+      const hasCustomBehavior = state.observedBehavior.trim().length > 0;
+
+      // Build the "Tell / Content" spoken phrasing based on tone
+      let tellScript = '';
+      if (state.tone === 'reinforcing') {
+        tellScript = `Here is what stood out to me in ${obs.noun}: you did a great job ${strength}. That made a real difference for patient care and fits right in with ${lvl.roleFocus}.`;
+      } else if (state.tone === 'corrective') {
+        tellScript = hasCustomBehavior
+          ? `Thank you for jumping in on ${obs.noun}. I noticed ${strength}. The one area I want to focus on with you right now is ${growth}, because sharpening that will really strengthen your performance as a ${state.learnerLevel.toLowerCase()}.`
+          : `Thank you for your effort on ${obs.noun}. The one area I want to focus on with you right now is ${growth}. Improving that piece will make a noticeable difference in ${lvl.roleFocus}.`;
+      } else {
+        // balanced
+        tellScript = `Here is what I noticed during ${obs.noun}: what worked really well was ${strength}. The one area to push next is ${growth}.`;
+      }
+
+      if (state.framework === 'ATA') {
+        return {
+          title: 'Ask-Tell-Ask Script',
+          subtitle: 'Rapid, conversational feedback (1–2 min)',
+          phases: [
+            {
+              key: 'A1',
+              label: 'Ask — Self-Assessment',
+              badgeColor: 'teal',
+              tip: 'Pause and genuinely listen before offering your view.',
+              script: `Do you have a quick minute to debrief ${obs.noun}? Before I share my thoughts, how did that feel to you ${lvl.askNuance}—what went well, and what would you do differently next time?`,
+            },
+            {
+              key: 'T',
+              label: 'Tell — Specific Observation',
+              badgeColor: 'sky',
+              tip: 'Stick to observable behaviors—not personality or labels.',
+              script: tellScript,
+            },
+            {
+              key: 'A2',
+              label: 'Ask — Check Understanding & Next Step',
+              badgeColor: 'emerald',
+              tip: 'Let the learner commit to one concrete takeaway.',
+              script: state.tone === 'reinforcing'
+                ? `How does that match what you noticed? What do you want to make sure you keep doing ${obs.nextOpportunity}?`
+                : `How does that land with you? Looking ahead to ${obs.nextOpportunity}, what’s ${lvl.planNuance} you’d like to try?`,
+            },
+          ],
+        };
+      }
+
+      if (state.framework === 'ADAPT') {
+        return {
+          title: 'ADAPT Script',
+          subtitle: 'Structured post-encounter debrief (3–5 min)',
+          phases: [
+            {
+              key: 'A1',
+              label: 'Ask — Learner’s Perspective',
+              badgeColor: 'teal',
+              tip: 'Set the stage in a quiet spot and invite reflection first.',
+              script: `Thanks for stepping aside to talk about ${obs.noun}. How do you think it went overall? What part felt most solid, and was there a moment that felt tricky?`,
+            },
+            {
+              key: 'D',
+              label: 'Discuss — Share Observations',
+              badgeColor: 'sky',
+              tip: 'Connect your feedback directly to what they just shared.',
+              script: state.tone === 'reinforcing'
+                ? `I’m glad you noticed that. From my side, ${strength} really stood out. It showed real growth in ${lvl.roleFocus}.`
+                : state.tone === 'corrective'
+                  ? `I appreciate you being candid about that. ${hasCustomBehavior ? `I saw ${strength}, and ` : ''}from my perspective, the biggest opportunity is ${growth}. Let’s talk through what got in the way there.`
+                  : `I agree with a lot of what you said. Specifically, ${strength} worked really well. Where I’d push you a step further is ${growth}.`,
+            },
+            {
+              key: 'A2',
+              label: 'Ask — Check Reactions & Barriers',
+              badgeColor: 'amber',
+              tip: 'Check for agreement and uncover any hidden barriers.',
+              script: state.tone === 'reinforcing'
+                ? `Does that resonate with you? What helped you execute that so smoothly today?`
+                : `What’s your reaction to hearing that? Is there anything about the workflow, timing, or clinical knowledge that makes ${growth} harder in the moment?`,
+            },
+            {
+              key: 'PT',
+              label: 'Plan Together — Actionable Commitment',
+              badgeColor: 'emerald',
+              tip: 'Agree on one specific thing to observe again next time.',
+              script: state.tone === 'reinforcing'
+                ? `Let’s keep building on this momentum. For ${obs.nextOpportunity}, how would you like to stretch yourself even further—and how can I support you?`
+                : `Let’s make a quick plan we can actually test. For ${obs.nextOpportunity}, what’s ${lvl.planNuance} around ${growth}? I’ll look specifically for that and we can check back in right after.`,
+            },
+          ],
+        };
+      }
+
+      // R2C2
+      return {
+        title: 'R2C2 Script',
+        subtitle: 'Relationship-centered coaching (5–15 min)',
+        phases: [
+          {
+            key: 'R1',
+            label: 'Relationship — Build Rapport',
+            badgeColor: 'indigo',
+            tip: 'Establish psychological safety and mutual purpose first.',
+            script: `I really value working with you and wanted to carve out a few uninterrupted minutes to talk through ${obs.noun}. My goal here is strictly to support your growth as a ${state.learnerLevel.toLowerCase()}—how are you holding up overall on this rotation?`,
+          },
+          {
+            key: 'R2',
+            label: 'Reactions — Explore Emotions',
+            badgeColor: 'rose',
+            tip: 'Validate feelings before jumping to fixes or teaching.',
+            script: state.tone === 'reinforcing'
+              ? `Before I share my observations, how did you feel coming out of ${obs.noun}? What felt most rewarding or energizing about it?`
+              : `Before we get into specifics, how did ${obs.noun} feel for you? Sometimes these moments carry a lot of pressure—was anything frustrating, surprising, or weighing on you afterward?`,
+          },
+          {
+            key: 'C1',
+            label: 'Content — Explore the Observation',
+            badgeColor: 'sky',
+            tip: 'Share specific data neutrally and invite their interpretation.',
+            script: state.tone === 'reinforcing'
+              ? `I’d love to share what I saw clearly: ${strength}. Looking at that together, what do you think made it go so well?`
+              : state.tone === 'corrective'
+                ? `Thank you for sharing how that felt. Looking strictly at the observation, ${hasCustomBehavior ? `I noticed ${strength}, and ` : ''}the key gap that stood out to me was ${growth}. When you hear that, how does it line up with your view of what happened?`
+                : `Thank you for being open about that. What stood out positively was ${strength}. At the same time, the main growth area I observed was ${growth}. How do you make sense of those two pieces together?`,
+          },
+          {
+            key: 'C2',
+            label: 'Coach — Performance Change Plan',
+            badgeColor: 'emerald',
+            tip: 'Co-create a realistic plan, resources, and follow-up date.',
+            script: state.tone === 'reinforcing'
+              ? `You’re clearly operating well here. What’s one next-level skill related to ${obs.noun} you want to sharpen next, and how can I coach you on it ${obs.nextOpportunity}?`
+              : `Let’s turn this into a practical coaching plan. Looking toward ${obs.nextOpportunity}, what’s ${lvl.planNuance} you want to commit to regarding ${growth}? What resources or feedback from me would help make that stick?`,
+          },
+        ],
+      };
+    }
+
+    // =========================================================================
+    // Rendering & UI Sync
+    // =========================================================================
+    const scriptContainer = document.getElementById('scriptContainer');
+    const scriptTitle = document.getElementById('scriptTitle');
+    const scriptSubtitle = document.getElementById('scriptSubtitle');
+    const progressBadge = document.getElementById('progressBadge');
+    const progressBar = document.getElementById('progressBar');
+
+    function render() {
+      const data = generateScript();
+      scriptTitle.textContent = data.title;
+      scriptSubtitle.textContent = data.subtitle;
+
+      // Update growth field visual emphasis for reinforcing tone
+      const growthWrapper = document.getElementById('growthFieldWrapper');
+      if (state.tone === 'reinforcing') {
+        growthWrapper.classList.add('opacity-50');
+      } else {
+        growthWrapper.classList.remove('opacity-50');
+      }
+
+      // Update summary pill on collapsed context header
+      const summaryPill = document.getElementById('contextSummaryPill');
+      summaryPill.textContent = `· ${state.learnerLevel} · ${state.obsType}`;
+
+      // Calculate progress
+      const total = data.phases.length;
+      let done = 0;
+      data.phases.forEach((p, idx) => {
+        if (state.checkedSteps[`${state.framework}-${idx}`]) done++;
+      });
+      progressBadge.textContent = `${done} / ${total}`;
+      progressBar.style.width = `${Math.round((done / total) * 100)}%`;
+
+      // Render cards
+      scriptContainer.innerHTML = '';
+      data.phases.forEach((phase, idx) => {
+        const stepId = `${state.framework}-${idx}`;
+        const isChecked = !!state.checkedSteps[stepId];
+        const badgeClass = BADGE_STYLES[phase.badgeColor] || BADGE_STYLES.teal;
+
+        const card = document.createElement('article');
+        card.className = `phase-card bg-white rounded-2xl border ${isChecked ? 'border-teal-300 bg-teal-50/30 completed' : 'border-slate-200/90'} shadow-sm p-3.5 cursor-pointer select-none`;
+        card.setAttribute('data-step-id', stepId);
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3">
+            <!-- Large Touch-Friendly Checkbox -->
+            <div class="pt-0.5 shrink-0">
+              <div class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition ${isChecked ? 'bg-teal-600 border-teal-600 text-white' : 'bg-white border-slate-300 text-transparent'}">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Phase Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${badgeClass}">
+                  ${phase.key}
+                </span>
+                <h3 class="text-xs font-bold text-slate-800 ${isChecked ? 'line-through text-slate-500' : ''}">
+                  ${phase.label}
+                </h3>
+              </div>
+
+              <p class="text-[11px] font-medium text-slate-500 mb-2 flex items-start gap-1">
+                <span class="text-amber-500 shrink-0">●</span>
+                <span>${phase.tip}</span>
+              </p>
+
+              <blockquote class="script-quote text-[13px] font-medium text-slate-800 bg-slate-50/90 border-l-2 border-brand-500 rounded-r-xl px-3 py-2.5">
+                “${phase.script}”
+              </blockquote>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          state.checkedSteps[stepId] = !state.checkedSteps[stepId];
+          render();
+        });
+
+        scriptContainer.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+
+    // Framework Tabs
+    document.querySelectorAll('.fw-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fw = btn.getAttribute('data-framework');
+        state.framework = fw;
+
+        document.querySelectorAll('.fw-tab').forEach((b) => {
+          const active = b.getAttribute('data-framework') === fw;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.className = active
+            ? 'fw-tab py-2 px-1.5 rounded-xl text-xs font-semibold transition-all text-center bg-white text-brand-700 shadow-sm'
+            : 'fw-tab py-2 px-1.5 rounded-xl text-xs font-semibold transition-all text-center text-brand-100 hover:text-white';
+        });
+
+        render();
+      });
+    });
+
+    // Tone Buttons
+    document.querySelectorAll('.tone-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tone = btn.getAttribute('data-tone');
+        state.tone = tone;
+
+        document.querySelectorAll('.tone-btn').forEach((b) => {
+          const active = b.getAttribute('data-tone') === tone;
+          b.className = active
+            ? 'tone-btn py-2 px-2 rounded-xl text-[11px] font-semibold border transition text-center bg-brand-50 border-brand-500 text-brand-700 shadow-sm'
+            : 'tone-btn py-2 px-2 rounded-xl text-[11px] font-semibold border transition text-center bg-slate-50 border-slate-200 text-slate-600';
+        });
+
+        render();
+      });
+    });
+
+    // Context Dropdowns & Text Inputs
+    document.getElementById('learnerLevel').addEventListener('change', (e) => {
+      state.learnerLevel = e.target.value;
+      render();
+    });
+    document.getElementById('obsType').addEventListener('change', (e) => {
+      state.obsType = e.target.value;
+      render();
+    });
+    document.getElementById('observedBehavior').addEventListener('input', (e) => {
+      state.observedBehavior = e.target.value;
+      render();
+    });
+    document.getElementById('growthArea').addEventListener('input', (e) => {
+      state.growthArea = e.target.value;
+      render();
+    });
+
+    // Collapsible Context Section
+    const toggleContextBtn = document.getElementById('toggleContextBtn');
+    const contextBody = document.getElementById('contextBody');
+    const contextChevron = document.getElementById('contextChevron');
+    const contextSummaryPill = document.getElementById('contextSummaryPill');
+
+    toggleContextBtn.addEventListener('click', () => {
+      state.contextOpen = !state.contextOpen;
+      toggleContextBtn.setAttribute('aria-expanded', state.contextOpen ? 'true' : 'false');
+      if (state.contextOpen) {
+        contextBody.classList.remove('hidden');
+        contextChevron.classList.remove('-rotate-90');
+        contextSummaryPill.classList.add('hidden');
+      } else {
+        contextBody.classList.add('hidden');
+        contextChevron.classList.add('-rotate-90');
+        contextSummaryPill.classList.remove('hidden');
+      }
+    });
+
+    // Toast Helper
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    // Copy Full Script (with execCommand fallback for iFrame / mobile safety)
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      const data = generateScript();
+      const lines = [
+        `FeedbackScript — ${data.title}`,
+        `Context: ${state.learnerLevel} | ${state.obsType}`,
+        `Tone: ${state.tone === 'reinforcing' ? 'Went Well' : state.tone === 'corrective' ? 'Growth Focus' : 'Balanced'}`,
+        '',
+      ];
+      data.phases.forEach((p, i) => {
+        lines.push(`${i + 1}. ${p.label} (${p.key})`);
+        lines.push(`Tip: ${p.tip}`);
+        lines.push(`"${p.script}"`);
+        lines.push('');
+      });
+      const textToCopy = lines.join('\n').trim();
+
+      const fallbackCopy = (text) => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Script copied to clipboard');
+        } catch (err) {
+          showToast('Unable to copy script');
+        }
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textToCopy)
+          .then(() => showToast('Script copied to clipboard'))
+          .catch(() => fallbackCopy(textToCopy));
+      } else {
+        fallbackCopy(textToCopy);
+      }
+    });
+
+    // Reset Encounter
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state.observedBehavior = '';
+      state.growthArea = '';
+      state.checkedSteps = {};
+      document.getElementById('observedBehavior').value = '';
+      document.getElementById('growthArea').value = '';
+      render();
+      showToast('Started a new encounter');
+    });
+
+    // Quick Reference Modal Controls
+    const refModal = document.getElementById('refModal');
+    document.getElementById('openRefBtn').addEventListener('click', () => {
+      refModal.classList.remove('hidden');
+    });
+    document.getElementById('closeRefBtn').addEventListener('click', () => {
+      refModal.classList.add('hidden');
+    });
+    refModal.addEventListener('click', (e) => {
+      if (e.target === refModal) {
+        refModal.classList.add('hidden');
+      }
+    });
+
+    // Initial Render
+    render();
+  </script>
+</body>
+</html>
